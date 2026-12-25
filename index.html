@@ -225,9 +225,11 @@ footer{padding:4px 16px 16px;font-size:12px;color:var(--page-muted)}
   <fieldset class="lab" id="lab"><legend>Indicators lab</legend>
    <div class="labrow"><label class="chk2"><input type="checkbox" id="labSma"> SMA</label><label for="labSmaN" class="sr">SMA period</label><input type="number" id="labSmaN" value="20" min="2" max="200" inputmode="numeric">
    <label class="chk2"><input type="checkbox" id="labEma"> EMA</label><label for="labEmaN" class="sr">EMA period</label><input type="number" id="labEmaN" value="9" min="2" max="200" inputmode="numeric">
-   <label class="chk2"><input type="checkbox" id="labCross" checked> Speak crossovers</label>
+   <label class="chk2"><input type="checkbox" id="labRsi"> RSI</label><label for="labRsiN" class="sr">RSI period</label><input type="number" id="labRsiN" value="14" min="2" max="50" inputmode="numeric">
+   <label class="chk2"><input type="checkbox" id="labMacd"> MACD 12, 26, 9</label>
+   <label class="chk2"><input type="checkbox" id="labCross" checked> Speak signals</label>
    <button class="x" id="labRead" type="button">Read indicators</button></div>
-   <p id="labOut" class="info">Turn on SMA or EMA, then press Play. The lines update every minute.</p>
+   <p id="labOut" class="info">Turn on SMA, EMA, RSI or MACD, then press Play. The lines update every minute.</p>
   </fieldset>
   <div class="cd">
    <div><canvas id="chart" aria-hidden="true"></canvas><p id="chartText">1-minute candles. Start a session to see the chart.</p></div>
@@ -650,16 +652,25 @@ function drawChart(ins){
  S.orders.forEach(function(o){if(o.status==='OPEN'&&o.sym===ins.id){var x=o.type==='SLM'?o.trigger:o.price;lines.push({p:x,c:o.type==='SLM'?css('--page-dn'):'#b7791f',t:o.type==='SLM'?'SL':'Lmt'});}});
  var span=(hi-lo)||ins.tick*10;lines=lines.filter(function(x){return x.p>lo-span&&x.p<hi+span;});lines.forEach(function(x){if(x.p>hi)hi=x.p;if(x.p<lo)lo=x.p;});
  var pd=(hi-lo)*0.06||ins.tick*5;hi+=pd;lo-=pd;
- var pr=74,pt=10,pb=22,cw=(w-pr)/N,ph=h-pt-pb,y=function(v){return pt+(hi-v)/(hi-lo)*ph;};
+ var OS=oscCalc(ins),npan=(OS.rsi?1:0)+(OS.macd?1:0),opH=npan?Math.round(h*0.24):0,pr=74,pt=10,pb=22,cw=(w-pr)/N,ph=h-pt-pb-opH*npan,y=function(v){return pt+(hi-v)/(hi-lo)*ph;};
  g.font='11px '+font;g.lineWidth=1;
  for(var i=0;i<=4;i++){var v=lo+(hi-lo)*i/4,yy=Math.round(y(v))+0.5;g.strokeStyle=line;g.beginPath();g.moveTo(0,yy);g.lineTo(w-pr,yy);g.stroke();g.fillStyle=mut;g.fillText(fp(ins,v),w-pr+6,yy+4);}
  var up=css('--page-up'),dn=css('--page-dn');
  arr.forEach(function(c,k){var x=k*cw+cw/2,col=c.c>=c.o?up:dn;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(Math.round(x)+0.5,y(c.h));g.lineTo(Math.round(x)+0.5,y(c.l));g.stroke();var bt=y(Math.max(c.o,c.c)),bb=y(Math.min(c.o,c.c));g.fillRect(x-cw*0.35,bt,Math.max(1,cw*0.7),Math.max(1,bb-bt));if(c.t%15===0){g.fillStyle=mut;g.fillText(tl(c.t).replace(/ [AP]M/,''),Math.max(0,x-12),h-6);}});
  LB.forEach(function(x,li){g.strokeStyle=LABC[x.t];g.lineWidth=2;g.beginPath();var on=false;for(var q=st0;q<=S.idx;q++){var v=x.s[q];if(v===null){on=false;continue;}var xx=(q-st0)*cw+cw/2;if(!on){g.moveTo(xx,y(v));on=true;}else g.lineTo(xx,y(v));}g.stroke();g.lineWidth=1;g.fillStyle=LABC[x.t];g.font='bold 12px '+font;g.fillText(x.t+' '+x.n+(x.v!==null?' '+fp(ins,x.v):''),8+li*150,pt+12);g.font='11px '+font;});
  lines.forEach(function(L){var yy=Math.round(y(L.p))+0.5;g.strokeStyle=L.c;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(w-pr,yy);g.stroke();g.setLineDash([]);g.fillStyle=L.c;g.fillText(L.t+' '+fp(ins,L.p),4,yy-3);});
+
+ var pty=pt+ph+6;['rsi','macd'].forEach(function(kind){if(!OS[kind])return;var y0=pty,y1=pty+opH-8;pty+=opH;g.strokeStyle=line;g.strokeRect(0.5,y0+0.5,w-pr-1,y1-y0);
+  if(kind==='rsi'){var Y=function(v){return y1-(v/100)*(y1-y0);};[30,50,70].forEach(function(lv){var yy=Math.round(Y(lv))+0.5;g.setLineDash(lv===50?[2,3]:[5,4]);g.strokeStyle=lv===50?line:mut;g.beginPath();g.moveTo(0,yy);g.lineTo(w-pr,yy);g.stroke();g.setLineDash([]);g.fillStyle=mut;g.fillText(String(lv),w-pr+6,yy+4);});
+   g.strokeStyle='#7c3aed';g.lineWidth=2;g.beginPath();var on=false;for(var q=st0;q<=S.idx;q++){var v=OS.rsi[q];if(v===null){on=false;continue;}var xx=(q-st0)*cw+cw/2;if(!on){g.moveTo(xx,Y(v));on=true;}else g.lineTo(xx,Y(v));}g.stroke();g.lineWidth=1;var lv2=OS.rsi[S.idx];g.fillStyle='#7c3aed';g.font='bold 12px '+font;g.fillText('RSI '+OS.rn+(lv2!==null?' '+fmt(lv2,1):''),6,y0+14);g.font='11px '+font;}
+  else{var M=OS.macd,mx=1e-9;for(var q2=st0;q2<=S.idx;q2++){[M.m[q2],M.s[q2],M.h[q2]].forEach(function(v){if(v!==null&&Math.abs(v)>mx)mx=Math.abs(v);});}var Ym=function(v){return (y0+y1)/2-(v/mx)*((y1-y0)/2-4);};var zy=Math.round(Ym(0))+0.5;g.strokeStyle=line;g.beginPath();g.moveTo(0,zy);g.lineTo(w-pr,zy);g.stroke();g.fillStyle=mut;g.fillText('0',w-pr+6,zy+4);
+   for(var q3=st0;q3<=S.idx;q3++){var hv=M.h[q3];if(hv===null)continue;var xx3=(q3-st0)*cw+cw/2;g.fillStyle=hv>=0?up:dn;var ya=Ym(hv);g.fillRect(xx3-cw*0.35,Math.min(ya,zy),Math.max(1,cw*0.7),Math.max(1,Math.abs(ya-zy)));}
+   [['m','#2563eb'],['s','#ea580c']].forEach(function(pz){g.strokeStyle=pz[1];g.lineWidth=2;g.beginPath();var on2=false;for(var q4=st0;q4<=S.idx;q4++){var v4=M[pz[0]][q4];if(v4===null){on2=false;continue;}var x4=(q4-st0)*cw+cw/2;if(!on2){g.moveTo(x4,Ym(v4));on2=true;}else g.lineTo(x4,Ym(v4));}g.stroke();});g.lineWidth=1;
+   var lm=M.m[S.idx],ls=M.s[S.idx];g.font='bold 12px '+font;g.fillStyle='#2563eb';g.fillText('MACD'+(lm!==null?' '+fp(ins,lm):''),6,y0+14);g.fillStyle='#ea580c';g.fillText('Signal'+(ls!==null?' '+fp(ins,ls):''),150,y0+14);g.font='11px '+font;}
+ });
  var lc=arr[arr.length-1],ly=y(lc.c);g.fillStyle=lc.c>=prevC(ins)?up:dn;g.fillRect(w-pr+2,ly-9,pr-4,18);g.fillStyle='#fff';g.fillText(fp(ins,lc.c),w-pr+6,ly+4);
  var a30=bar(ins,Math.max(0,S.idx-30)).c,m=(lc.c-a30)/a30*100;
- $('chartText').textContent='1-minute chart of '+ins.short+', '+tl(arr[0].t)+' to '+tl(lc.t)+'. Range '+fp(ins,lo+pd)+' to '+fp(ins,hi-pd)+'. Last 30 minutes '+(m>=0?'up ':'down ')+fmt(Math.abs(m),2)+' percent.';
+ cv.style.height=npan?(npan===2?'470px':'400px'):'';$('chartText').textContent='1-minute chart of '+ins.short+', '+tl(arr[0].t)+' to '+tl(lc.t)+'. Range '+fp(ins,lo+pd)+' to '+fp(ins,hi-pd)+'. Last 30 minutes '+(m>=0?'up ':'down ')+fmt(Math.abs(m),2)+' percent.';
 }
 window.addEventListener('resize',function(){if(S){drawChart(sel());if(TAB==='chain')renderChain();}else drawChart(null);});
 
@@ -694,20 +705,37 @@ function labN(id){var n=parseInt($(id).value,10);return n>=2&&n<=200?n:null;}
 function maSeries(ins,type,n){var out=[],sum=0,ema=null,k=2/(n+1),cl=[];for(var j=0;j<=S.idx;j++){var c=bar(ins,j).c;cl.push(c);sum+=c;if(j>=n)sum-=cl[j-n];if(type==='SMA')out.push(j>=n-1?sum/n:null);else{if(j===n-1)ema=sum/n;else if(j>=n)ema=(c-ema)*k+ema;out.push(j>=n-1?ema:null);}}return out;}
 function labOn(){var a=[];if($('labSma').checked&&labN('labSmaN'))a.push({t:'SMA',n:labN('labSmaN')});if($('labEma').checked&&labN('labEmaN'))a.push({t:'EMA',n:labN('labEmaN')});return a;}
 function labCalc(ins){return labOn().map(function(x){x.s=maSeries(ins,x.t,x.n);x.v=x.s[x.s.length-1];x.p=x.s.length>1?x.s[x.s.length-2]:null;return x;});}
-function labText(){if(!S)return 'Start a session first.';var ins=sel(),L=labCalc(ins),c=ltp(ins);if(!L.length)return 'Indicators lab is off. Turn on SMA or EMA.';
+function labText(){if(!S)return 'Start a session first.';var ins=sel(),L=labCalc(ins),c=ltp(ins),ot=oscText(ins);if(!L.length)return ot?ins.short+' '+fp(ins,c)+'. '+ot+'.':'Indicators lab is off. Turn on SMA, EMA, RSI or MACD.';
  var parts=L.map(function(x){return x.t+' '+x.n+': '+(x.v===null?'not ready, needs '+x.n+' minutes':fp(ins,x.v));});
  var rel=L.filter(function(x){return x.v!==null;}).map(function(x){return 'price is '+(c>=x.v?'above ':'below ')+x.t+' '+x.n;});
  var t=ins.short+' '+fp(ins,c)+'. '+parts.join('. ')+'.'+(rel.length?' Now '+rel.join(', ')+'.':'');
  if(L.length===2&&L[0].v!==null&&L[1].v!==null)t+=' EMA is '+(L[1].v>=L[0].v?'above':'below')+' SMA, a gap of '+fp(ins,Math.abs(L[1].v-L[0].v))+'.';
+ if(ot)t+=' '+ot+'.';
  return t;}
-function labUpdate(){if(!S){return;}$('labOut').textContent=labOn().length?labText():'Turn on SMA or EMA, then press Play. The lines update every minute.';}
-function labCross(){if(!S||!$('labCross').checked)return;var ins=sel(),L=labCalc(ins);if(!L.length)return;var a,b,an,bn;
+
+function closes(ins){var c=[];for(var j=0;j<=S.idx;j++)c.push(bar(ins,j).c);return c;}
+function emaArr(a,n){var k=2/(n+1),idx=[],vals=[];for(var i=0;i<a.length;i++)if(a[i]!==null){idx.push(i);vals.push(a[i]);}var res=a.map(function(){return null;});if(vals.length<n)return res;var s=0;for(var q=0;q<n;q++)s+=vals[q];var e=s/n;res[idx[n-1]]=e;for(var r=n;r<vals.length;r++){e=(vals[r]-e)*k+e;res[idx[r]]=e;}return res;}
+function rsiArr(c,n){var o=c.map(function(){return null;});if(c.length<=n)return o;var g=0,l=0;for(var i=1;i<=n;i++){var d=c[i]-c[i-1];if(d>0)g+=d;else l-=d;}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);
+ for(var j=n+1;j<c.length;j++){var d2=c[j]-c[j-1];g=(g*(n-1)+(d2>0?d2:0))/n;l=(l*(n-1)+(d2<0?-d2:0))/n;o[j]=l===0?100:100-100/(1+g/l);}return o;}
+function macdArr(c){var e12=emaArr(c,12),e26=emaArr(c,26),m=c.map(function(_,i){return e12[i]!==null&&e26[i]!==null?e12[i]-e26[i]:null;}),s=emaArr(m,9);return {m:m,s:s,h:m.map(function(v,i){return v!==null&&s[i]!==null?v-s[i]:null;})};}
+function oscOn(){var o={};if($('labRsi').checked){var n=parseInt($('labRsiN').value,10);o.rsi=n>=2&&n<=50?n:14;}if($('labMacd').checked)o.macd=true;return o;}
+var OSCC={k:null,v:null};function oscCalc(ins){var o=oscOn(),r={};if(!o.rsi&&!o.macd)return r;var ck=ins.id+'|'+S.day+'|'+S.idx+'|'+(o.rsi||0)+'|'+(o.macd?1:0);if(OSCC.k===ck)return OSCC.v;var c=closes(ins);if(o.rsi){r.rsi=rsiArr(c,o.rsi);r.rn=o.rsi;}if(o.macd)r.macd=macdArr(c);OSCC.k=ck;OSCC.v=r;return r;}
+function oscText(ins){var r=oscCalc(ins),t=[],L=S.idx;if(r.rsi){var v=r.rsi[L];t.push(v===null?'RSI '+r.rn+': not ready, needs '+(r.rn+1)+' minutes':'RSI '+r.rn+': '+fmt(v,1)+(v>=70?', above 70, overbought zone':v<=30?', below 30, oversold zone':v>=50?', above 50':', below 50'));}
+ if(r.macd){var m=r.macd.m[L],s=r.macd.s[L];t.push(m===null||s===null?'MACD: not ready, needs 34 minutes':'MACD '+fp(ins,m)+', signal '+fp(ins,s)+', histogram '+fp(ins,m-s)+'. MACD is '+(m>=s?'above':'below')+' signal and '+(m>=0?'above':'below')+' zero');}return t.join('. ');}
+function oscSignals(ins){var r=oscCalc(ins),L=S.idx,out=[];if(L<1)return out;
+ if(r.rsi){var a=r.rsi[L-1],b=r.rsi[L];if(a!==null&&b!==null){if(a<70&&b>=70)out.push('RSI crossed above 70');else if(a>70&&b<=70)out.push('RSI fell back below 70');if(a>30&&b<=30)out.push('RSI crossed below 30');else if(a<30&&b>=30)out.push('RSI rose back above 30');}}
+ if(r.macd){var m0=r.macd.m[L-1],s0=r.macd.s[L-1],m1=r.macd.m[L],s1=r.macd.s[L];if(m0!==null&&s0!==null&&m1!==null&&s1!==null){if(m0<=s0&&m1>s1)out.push('MACD crossed above its signal line');else if(m0>=s0&&m1<s1)out.push('MACD crossed below its signal line');if(m0<=0&&m1>0)out.push('MACD crossed above zero');else if(m0>=0&&m1<0)out.push('MACD crossed below zero');}}
+ return out;}
+function labUpdate(){if(!S){return;}var oo=oscOn();$('labOut').textContent=(labOn().length||oo.rsi||oo.macd)?labText():'Turn on SMA, EMA, RSI or MACD, then press Play. The lines update every minute.';}
+function labCross(){if(!S||!$('labCross').checked)return;var ins=sel(),L=labCalc(ins),os=oscSignals(ins);if(os.length){shout(ins.short+': '+os.join('. ')+' at '+tl(cnd(ins.u,S.idx).t)+'.');if($('pauseFill').checked&&S.playing)pause(true);}if(!L.length)return;var a,b,an,bn;
  if(L.length===2){a=L[1];b=L[0];if(a.v===null||b.v===null||a.p===null||b.p===null)return;var d0=a.p-b.p,d1=a.v-b.v;if(d0<=0&&d1>0)an='EMA '+a.n+' crossed above SMA '+b.n;else if(d0>=0&&d1<0)an='EMA '+a.n+' crossed below SMA '+b.n;}
  else{a=L[0];if(a.v===null||a.p===null)return;var p0=bar(ins,S.idx-1).c,p1=ltp(ins);if(p0<=a.p&&p1>a.v)an='Price crossed above '+a.t+' '+a.n;else if(p0>=a.p&&p1<a.v)an='Price crossed below '+a.t+' '+a.n;}
  if(an){shout(ins.short+': '+an+' at '+tl(cnd(ins.u,S.idx).t)+'. Price '+fp(ins,ltp(ins))+'.');if($('pauseFill').checked&&S.playing)pause(true);}}
-['labSma','labEma','labSmaN','labEmaN'].forEach(function(id){$(id).addEventListener('change',function(){if(S){drawChart(sel());labUpdate();say(labText());}});});
+['labSma','labEma','labSmaN','labEmaN','labRsi','labRsiN','labMacd'].forEach(function(id){$(id).addEventListener('change',function(){if(S){drawChart(sel());labUpdate();say(labText());}});});
 $('labRead').addEventListener('click',function(){say(labText());});
 if(/[?&]lab=ma\b/.test(location.search)){$('labSma').checked=true;$('labEma').checked=true;}
+if(/[?&]lab=rsi\b/.test(location.search)){$('labRsi').checked=true;}
+if(/[?&]lab=macd\b/.test(location.search)){$('labMacd').checked=true;}
 
 /* phone app */
 var MQ=window.matchMedia('(max-width:820px)');
