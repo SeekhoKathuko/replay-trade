@@ -157,6 +157,14 @@ footer{padding:4px 16px 16px;font-size:12px;color:var(--page-muted)}
  .tabs{max-width:100%}
  body:not([data-view=wl]) #wl,body[data-view=wl] #center,body[data-view=ow] #center,body:not([data-view=ow]) #ow{display:none!important}
 }
+.lab{border:0;border-top:1px solid var(--page-line);margin:0;padding:8px 12px}
+.lab legend{font-size:13px;font-weight:600;padding:0}
+.labrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:4px}
+.labrow input[type=number]{width:64px;padding:5px 6px;border:1px solid var(--page-line);border-radius:3px}
+.chk2{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600}
+#labOut{margin:6px 0 0}
+.swS{color:#c25e00}.swE{color:#0b7f99}
+@media (max-width:820px){.labrow input[type=number]{min-height:44px;font-size:16px;width:72px}.chk2{min-height:44px}}
 </style>
 </head>
 <body>
@@ -214,6 +222,13 @@ footer{padding:4px 16px 16px;font-size:12px;color:var(--page-muted)}
    <span style="margin-left:auto" class="bs"><button class="b" id="qBuy" disabled>BUY</button><button class="s" id="qSell" disabled>SELL</button></span>
   </div>
   <p id="optInfo"></p>
+  <fieldset class="lab" id="lab"><legend>Indicators lab</legend>
+   <div class="labrow"><label class="chk2"><input type="checkbox" id="labSma"> SMA</label><label for="labSmaN" class="sr">SMA period</label><input type="number" id="labSmaN" value="20" min="2" max="200" inputmode="numeric">
+   <label class="chk2"><input type="checkbox" id="labEma"> EMA</label><label for="labEmaN" class="sr">EMA period</label><input type="number" id="labEmaN" value="9" min="2" max="200" inputmode="numeric">
+   <label class="chk2"><input type="checkbox" id="labCross" checked> Speak crossovers</label>
+   <button class="x" id="labRead" type="button">Read indicators</button></div>
+   <p id="labOut" class="info">Turn on SMA or EMA, then press Play. The lines update every minute.</p>
+  </fieldset>
   <div class="cd">
    <div><canvas id="chart" aria-hidden="true"></canvas><p id="chartText">1-minute candles. Start a session to see the chart.</p></div>
    <div class="depth" id="depthPanel" tabindex="-1">
@@ -277,7 +292,7 @@ footer{padding:4px 16px 16px;font-size:12px;color:var(--page-muted)}
  <div class="ph" style="border-top:1px solid var(--page-line);background:none;color:inherit"><h2 style="color:var(--page-text)">Keyboard shortcuts (Alt+Shift)</h2></div>
  <ul class="keys">
   <li><kbd>K</kbd> play or pause. <kbd>N</kbd> next minute. <kbd>M</kbd> skip 15 minutes.</li>
-  <li><kbd>R</kbd> read price. <kbd>L</kbd> last 5 minutes. <kbd>D</kbd> read depth. <kbd>C</kbd> read at-the-money options.</li>
+  <li><kbd>R</kbd> read price. <kbd>L</kbd> last 5 minutes. <kbd>D</kbd> read depth. <kbd>C</kbd> read at-the-money options. <kbd>I</kbd> read indicators.</li>
   <li><kbd>P</kbd> read positions and profit. <kbd>B</kbd> buy, <kbd>S</kbd> sell the selected instrument. <kbd>X</kbd> exit its position.</li>
   <li>Go to: <kbd>1</kbd> watchlist, <kbd>2</kbd> chart, <kbd>3</kbd> option chain, <kbd>4</kbd> positions, <kbd>5</kbd> order window.</li>
  </ul>
@@ -398,7 +413,7 @@ $('start').addEventListener('click',startSession);
 /* replay */
 function step(n){
  if(!live())return;
- for(var k=0;k<n;k++){if(S.idx>=S.M.mins-1){renderAll();endSession('Market closed');return;}S.idx++;processOrders();if(S.ended)return;}
+ for(var k=0;k<n;k++){if(S.idx>=S.M.mins-1){renderAll();endSession('Market closed');return;}S.idx++;processOrders();if(S.ended)return;if(k===n-1)labCross();}
  renderAll();tick();
 }
 function play(){if(!live())return;if(S.playing){pause();return;}S.playing=true;wake(true);$('play').textContent='Pause';S.timer=setInterval(function(){step(1);},parseInt($('speed').value,10));say('Playing');}
@@ -564,7 +579,7 @@ function renderWatch(){
   c4.appendChild(sp);tr.appendChild(c4);b.appendChild(tr);});});
 }
 function select(sym,quiet){if(!S)return;S.sel=sym;if(TK.sym!==sym)openTicket(sym,$('sS').checked&&S.inst[sym].kind==='und'?'SELL':'BUY',true);renderAll();if(!quiet)say(priceText(false));}
-function renderQuote(){
+function renderQuote(){setTimeout(labUpdate,0);
  var ins=sel(),l=ltp(ins),c=chgCell(ins),s=stats(ins);
  $('qName').textContent=ins.name;$('qLtp').textContent=fp(ins,l);$('qLtp').className='lp '+c.cls;
  $('qChg').textContent=(c.abs>=0?'+':'-')+fp(ins,Math.abs(c.abs))+' ('+c.txt+')';$('qChg').className=c.cls;
@@ -630,6 +645,7 @@ function drawChart(ins){
  if(!S||!ins){g.fillStyle=mut;g.font='13px '+font;g.fillText('Start a session to see the chart',14,24);return;}
  var N=90,arr=[];for(var j=Math.max(0,S.idx+1-N);j<=S.idx;j++)arr.push(bar(ins,j));
  var hi=-1e18,lo=1e18;arr.forEach(function(c){if(c.h>hi)hi=c.h;if(c.l<lo)lo=c.l;});
+ var LB=labCalc(ins),st0=S.idx+1-arr.length;LB.forEach(function(x){for(var q=st0;q<=S.idx;q++){var v=x.s[q];if(v!==null){if(v>hi)hi=v;if(v<lo)lo=v;}}});
  var lines=[],p=S.pos[ins.id];if(p&&p.qty)lines.push({p:p.avg,c:css('--page-buy'),t:'Avg'});
  S.orders.forEach(function(o){if(o.status==='OPEN'&&o.sym===ins.id){var x=o.type==='SLM'?o.trigger:o.price;lines.push({p:x,c:o.type==='SLM'?css('--page-dn'):'#b7791f',t:o.type==='SLM'?'SL':'Lmt'});}});
  var span=(hi-lo)||ins.tick*10;lines=lines.filter(function(x){return x.p>lo-span&&x.p<hi+span;});lines.forEach(function(x){if(x.p>hi)hi=x.p;if(x.p<lo)lo=x.p;});
@@ -639,6 +655,7 @@ function drawChart(ins){
  for(var i=0;i<=4;i++){var v=lo+(hi-lo)*i/4,yy=Math.round(y(v))+0.5;g.strokeStyle=line;g.beginPath();g.moveTo(0,yy);g.lineTo(w-pr,yy);g.stroke();g.fillStyle=mut;g.fillText(fp(ins,v),w-pr+6,yy+4);}
  var up=css('--page-up'),dn=css('--page-dn');
  arr.forEach(function(c,k){var x=k*cw+cw/2,col=c.c>=c.o?up:dn;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(Math.round(x)+0.5,y(c.h));g.lineTo(Math.round(x)+0.5,y(c.l));g.stroke();var bt=y(Math.max(c.o,c.c)),bb=y(Math.min(c.o,c.c));g.fillRect(x-cw*0.35,bt,Math.max(1,cw*0.7),Math.max(1,bb-bt));if(c.t%15===0){g.fillStyle=mut;g.fillText(tl(c.t).replace(/ [AP]M/,''),Math.max(0,x-12),h-6);}});
+ LB.forEach(function(x,li){g.strokeStyle=LABC[x.t];g.lineWidth=2;g.beginPath();var on=false;for(var q=st0;q<=S.idx;q++){var v=x.s[q];if(v===null){on=false;continue;}var xx=(q-st0)*cw+cw/2;if(!on){g.moveTo(xx,y(v));on=true;}else g.lineTo(xx,y(v));}g.stroke();g.lineWidth=1;g.fillStyle=LABC[x.t];g.font='bold 12px '+font;g.fillText(x.t+' '+x.n+(x.v!==null?' '+fp(ins,x.v):''),8+li*150,pt+12);g.font='11px '+font;});
  lines.forEach(function(L){var yy=Math.round(y(L.p))+0.5;g.strokeStyle=L.c;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(w-pr,yy);g.stroke();g.setLineDash([]);g.fillStyle=L.c;g.fillText(L.t+' '+fp(ins,L.p),4,yy-3);});
  var lc=arr[arr.length-1],ly=y(lc.c);g.fillStyle=lc.c>=prevC(ins)?up:dn;g.fillRect(w-pr+2,ly-9,pr-4,18);g.fillStyle='#fff';g.fillText(fp(ins,lc.c),w-pr+6,ly+4);
  var a30=bar(ins,Math.max(0,S.idx-30)).c,m=(lc.c-a30)/a30*100;
@@ -655,6 +672,7 @@ document.addEventListener('keydown',function(e){
  else if(k==='KeyR'){if(S)say(priceText(true));}
  else if(k==='KeyL'){if(S){var ins=sel(),a=[];for(var j=Math.max(0,S.idx-4);j<=S.idx;j++){var b=bar(ins,j);a.push(tl(b.t)+': open '+fp(ins,b.o)+', high '+fp(ins,b.h)+', low '+fp(ins,b.l)+', close '+fp(ins,b.c)+'.');}say('Last '+a.length+' minutes of '+ins.name+'. '+a.join(' '));}}
  else if(k==='KeyD'){if(S)say(depthText());}
+ else if(k==='KeyI'){if(S)say(labText());}
  else if(k==='KeyC'){if(S)say(atmText());}
  else if(k==='KeyP'){if(S)say(posText());}
  else if(k==='KeyB'){if(live())openTicket(S.sel,'BUY');}
@@ -668,6 +686,28 @@ document.addEventListener('keydown',function(e){
  else done=false;
  if(done)e.preventDefault();
 });
+
+
+/* indicators lab */
+var LABC={SMA:'#c25e00',EMA:'#0b7f99'};
+function labN(id){var n=parseInt($(id).value,10);return n>=2&&n<=200?n:null;}
+function maSeries(ins,type,n){var out=[],sum=0,ema=null,k=2/(n+1),cl=[];for(var j=0;j<=S.idx;j++){var c=bar(ins,j).c;cl.push(c);sum+=c;if(j>=n)sum-=cl[j-n];if(type==='SMA')out.push(j>=n-1?sum/n:null);else{if(j===n-1)ema=sum/n;else if(j>=n)ema=(c-ema)*k+ema;out.push(j>=n-1?ema:null);}}return out;}
+function labOn(){var a=[];if($('labSma').checked&&labN('labSmaN'))a.push({t:'SMA',n:labN('labSmaN')});if($('labEma').checked&&labN('labEmaN'))a.push({t:'EMA',n:labN('labEmaN')});return a;}
+function labCalc(ins){return labOn().map(function(x){x.s=maSeries(ins,x.t,x.n);x.v=x.s[x.s.length-1];x.p=x.s.length>1?x.s[x.s.length-2]:null;return x;});}
+function labText(){if(!S)return 'Start a session first.';var ins=sel(),L=labCalc(ins),c=ltp(ins);if(!L.length)return 'Indicators lab is off. Turn on SMA or EMA.';
+ var parts=L.map(function(x){return x.t+' '+x.n+': '+(x.v===null?'not ready, needs '+x.n+' minutes':fp(ins,x.v));});
+ var rel=L.filter(function(x){return x.v!==null;}).map(function(x){return 'price is '+(c>=x.v?'above ':'below ')+x.t+' '+x.n;});
+ var t=ins.short+' '+fp(ins,c)+'. '+parts.join('. ')+'.'+(rel.length?' Now '+rel.join(', ')+'.':'');
+ if(L.length===2&&L[0].v!==null&&L[1].v!==null)t+=' EMA is '+(L[1].v>=L[0].v?'above':'below')+' SMA, a gap of '+fp(ins,Math.abs(L[1].v-L[0].v))+'.';
+ return t;}
+function labUpdate(){if(!S){return;}$('labOut').textContent=labOn().length?labText():'Turn on SMA or EMA, then press Play. The lines update every minute.';}
+function labCross(){if(!S||!$('labCross').checked)return;var ins=sel(),L=labCalc(ins);if(!L.length)return;var a,b,an,bn;
+ if(L.length===2){a=L[1];b=L[0];if(a.v===null||b.v===null||a.p===null||b.p===null)return;var d0=a.p-b.p,d1=a.v-b.v;if(d0<=0&&d1>0)an='EMA '+a.n+' crossed above SMA '+b.n;else if(d0>=0&&d1<0)an='EMA '+a.n+' crossed below SMA '+b.n;}
+ else{a=L[0];if(a.v===null||a.p===null)return;var p0=bar(ins,S.idx-1).c,p1=ltp(ins);if(p0<=a.p&&p1>a.v)an='Price crossed above '+a.t+' '+a.n;else if(p0>=a.p&&p1<a.v)an='Price crossed below '+a.t+' '+a.n;}
+ if(an){shout(ins.short+': '+an+' at '+tl(cnd(ins.u,S.idx).t)+'. Price '+fp(ins,ltp(ins))+'.');if($('pauseFill').checked&&S.playing)pause(true);}}
+['labSma','labEma','labSmaN','labEmaN'].forEach(function(id){$(id).addEventListener('change',function(){if(S){drawChart(sel());labUpdate();say(labText());}});});
+$('labRead').addEventListener('click',function(){say(labText());});
+if(/[?&]lab=ma\b/.test(location.search)){$('labSma').checked=true;$('labEma').checked=true;}
 
 /* phone app */
 var MQ=window.matchMedia('(max-width:820px)');
